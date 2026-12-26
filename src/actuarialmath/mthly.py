@@ -114,11 +114,13 @@ class Mthly(Actuarial):
           moment : return first or second moment
         """
         assert moment in [1, 2]
-        t = self.max_term(x+s, t)
+        t = self.life.max_term(x+s, t, u=u)
+        if t <= 0:
+            return 0.
         if self.m > 0:
             A = sum([(benefit(x+s, k/self.m) * self.v_m(k+1))**moment 
                      * self.q_m(x, s_m=s*self.m, u_m=k) 
-                     for k in range((t+u) * self.m)])
+                     for k in range(u * self.m, (t+u) * self.m)])
         else:
             Z = lambda t: ((benefit(x+s, t+u) * self.life.v_t(t+u))**moment
                             * self.life.f(x, s, t+u))

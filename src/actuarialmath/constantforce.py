@@ -44,7 +44,15 @@ class ConstantForce(MortalityLaws):
         """
         if not curtate:    # Var[Tx] = 1/mu^2, E[Tx] = 1/mu
             if moment == MortalityLaws.VARIANCE:
-                return 1. / self.mu_**2   # shortcut
+                if t < 0:
+                    return 1. / self.mu_**2
+                # Var(min(T,t)) = (1 - exp(-2z) - 2z exp(-z)) / mu^2.
+                # Use the series for sinh(z)-z to avoid cancellation.
+                z = self.mu_ * t
+                if abs(z) < .01:
+                    return (t**2 * math.exp(-z) * z / 3
+                            * (1 + z**2 / 20 + z**4 / 840))
+                return (-math.expm1(-2*z) - 2*z*math.exp(-z)) / self.mu_**2
             elif moment == 1:
                 e = 1 / self.mu_  # infinite n case shortcut
                 if t >= 0:        # n-limited from recursion e_x=e_x|n + n_p_x e_x
@@ -63,10 +71,13 @@ class ConstantForce(MortalityLaws):
           endowment : amount of pure endowment
           moment : compute first or second moment
         """
-        if t == 0:
-            return 1.
         if t < 0:
             return 0.
+        if moment == self.VARIANCE:
+            p = math.exp(-self.mu_ * t)
+            return (endowment * self.interest.v_t(t))**2 * p * (-math.expm1(-self.mu_ * t))
+        if t == 0:
+            return endowment**moment
         delta = moment * self.interest.delta   # multiply force of interest
         return math.exp(-(self.mu_ + delta) * t) * endowment**moment
 
